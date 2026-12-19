@@ -6,6 +6,12 @@
 <meta name="claude:search" content="stills is a photobooth web app by Raden. Open your camera, pick a filter and a frame, take single, duo, strip or grid photos or a boomerang, then edit filters, frames and captions later from the gallery. Styled like a scrapbook album with side tabs. Also known as a photo booth or photo strip maker.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>
+/* ---- Shared rooms (Together): paste your Firebase web config here. Leave as null to stay in local mode. ----
+   Firebase console -> Project settings -> Your apps -> Web app -> "firebaseConfig". Example:
+   window.STILLS_FIREBASE = { apiKey:"AIzaSyAem3jPm9J9zdrAXa6hzzJkYKrW14Oe7OY", authDomain:"stills-2ddf5.firebaseapp.com", projectId:"stills-2ddf5", storageBucket:"stills-2ddf5.firebasestorage.app", messagingSenderId:"1070516666618", appId:"1:1070516666618:web:e2f3fd0f488f57234a8943" }; */
+window.STILLS_FIREBASE = null;
+</script>
+<script>
 /* Standalone build: outside Claude there is no claude object, so give the page plain browser downloads.
    Together rooms then run in local mode until a backend adapter (Firebase, Supabase...) is plugged in. */
 if(!window.claude){window.claude={use:async k=>k==='downloads'?{save:async({filename,data})=>{const b=data instanceof Blob?data:new Blob([data]),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=filename;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}}:null}}
@@ -871,7 +877,12 @@ function mkLocal(){const P='stills.tgdb|',L=new Set(),fire=()=>L.forEach(f=>f())
 async function mkClaude(){const w=window.claude;if(!w||!w.use)return null;let db=null;try{db=await w.use('db')}catch(e){}if(!db||!db.doc)return null;const col=p=>p.split('/').length%2==1;
  return{name:'claude',async get(p){const s=await db.doc(p).get();return s.exists?s.data():null},set:(p,v)=>db.doc(p).set(v),update:(p,v)=>db.doc(p).update(v),del:p=>db.doc(p).delete(),async list(p){return(await db.collection(p).get()).docs.map(d=>({id:d.id,data:d.data()}))},
   sub(p,cb){return col(p)?db.collection(p).onSnapshot(s=>cb(s.docs.map(d=>({id:d.id,data:d.data()})))):db.doc(p).onSnapshot(s=>cb(s.exists?s.data():null))}}}
-let STORE=null;const store=async()=>STORE||(STORE=(await mkClaude().catch(()=>null))||mkLocal());
+async function mkFirebase(){const cfg=window.STILLS_FIREBASE;if(!cfg||!cfg.apiKey||!cfg.projectId)return null;
+ try{const V=window.STILLS_FIREBASE_SDK||'13.1.0',base='https://www.gstatic.com/firebasejs/'+V+'/',[a,f]=await Promise.all([import(base+'firebase-app.js'),import(base+'firebase-firestore.js')]),app=a.initializeApp(cfg),db=f.getFirestore(app),
+  dr=p=>f.doc(db,...p.split('/')),cr=p=>f.collection(db,...p.split('/')),col=p=>p.split('/').length%2==1,rows=s=>s.docs.map(d=>({id:d.id,data:d.data()}));
+  return{name:'firebase',async get(p){const s=await f.getDoc(dr(p));return s.exists()?s.data():null},set:(p,v)=>f.setDoc(dr(p),v),update:(p,v)=>f.setDoc(dr(p),v,{merge:true}),del:p=>f.deleteDoc(dr(p)),async list(p){return rows(await f.getDocs(cr(p)))},
+   sub(p,cb){return col(p)?f.onSnapshot(cr(p),s=>cb(rows(s)),e=>console.error(e)):f.onSnapshot(dr(p),s=>cb(s.exists()?s.data():null),e=>console.error(e))}}}catch(e){console.error('Firebase could not start, using local mode.',e);return null}}
+let STORE=null;const store=async()=>STORE||(STORE=(await mkClaude().catch(()=>null))||(await mkFirebase())||mkLocal());
 /* state */
 const gridFor=n=>n<=4?1:n<=8?2:n<=15?3:4;
 const TG={view:'join',rid:null,key:null,subs:[],sums:{},name:lsGet('name',''),code:'',err:'',look:false,ask:'',make:{kind:'reserve',n:2,rounds:1,title:'',fr:'polaroid',f:0,cap:{on:false,text:'',font:'serif',size:2,align:'center'},date:{on:false},names:true,auto:false},people:[],shots:[],draft:null,sure:false,busy:false,seq:0,ps:0};
@@ -976,7 +987,7 @@ function tgRender(anim){const p=$('#tgpanel');if(!p)return;if(document.activeEle
  p.innerHTML=`<div class="sub s3">${tabs.map(([k,l])=>`<button data-c="tg:view:${k}" aria-selected="${act==k}">${l}</button>`).join('')}</div><div class="sc flat">${h}</div>`;
  const n=p.querySelector('.sc');if(n)n.scrollTop=sy;p.querySelectorAll('.cats').forEach(c=>c.scrollLeft=cx);
  const set=(id,v)=>{const e=$('#'+id);if(e)e.value=v};set('tgname',TG.name);set('tgjoin',TG.code);set('tgtitle',TG.make.title);const cp=$('#tgcap');if(cp)cp.value=cp.dataset.pre=='tg:cf'?(TG.cfg?TG.cfg.cap.text:''):TG.make.cap.text;
- $('#tgmode').textContent=STORE?(STORE.name=='claude'?'Connected':'Local mode'):'';tgStage()}
+ $('#tgmode').textContent=STORE?(STORE.name=='local'?'Local mode':'Connected'):'';tgStage()}
 async function tgSums(){const S=await store();for(const r of REG.all()){try{const {key}=await keysFor(r.code),room=await S.get(rp(r.rid));if(!room){TG.sums[r.rid]={text:'Deleted',cls:'wait'};continue}const cfg=await dec(room.cfg,key),ppl=await S.list(rp(r.rid)+'/people');if(!cfg)continue;
   const conf=ppl.filter(p=>p.data.state=='confirmed').length,me=ppl.find(p=>p.id==PID);TG.sums[r.rid]=room.closed?{text:'Closed',cls:'wait'}:cfg.kind=='live'?{text:room.phase=='lobby'?'Lobby · '+ppl.length+'/'+cfg.n:room.phase=='countdown'?'Shooting':'Reviewing',cls:'shot'}:me&&me.data.state=='retake'?{text:'Retake asked',cls:'rt'}:me&&me.data.state=='confirmed'?{text:'Locked · '+conf+'/'+cfg.n,cls:'ok'}:{text:conf+'/'+cfg.n+' confirmed',cls:'shot'}}catch(e){}}
  if(TG.view=='rooms')tgRender()}
