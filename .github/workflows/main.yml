@@ -1,0 +1,48 @@
+name: Deploy stills to GitHub Pages
+
+on:
+  # Manual: Actions tab -> "Deploy stills to GitHub Pages" -> Run workflow
+  workflow_dispatch:
+  # Automatic: redeploys whenever you push a change to index.html on main.
+  # Delete this block if you only want manual deploys.
+  push:
+    branches: [main]
+    paths: [index.html]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deploy at a time; a newer run replaces one that is still waiting.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up Pages
+        uses: actions/configure-pages@v5
+
+      # Publish only the site file, not the whole repository.
+      - name: Collect site files
+        run: |
+          mkdir _site
+          cp index.html _site/
+
+      - name: Upload site
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
