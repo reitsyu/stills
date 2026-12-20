@@ -363,6 +363,9 @@ body>header,#ed>header,#cs>header,#tg>header{max-width:1800px;width:100%;margin:
  .modes .seg button{min-height:0}
  body.xp .vf .modes,body.xp .vf #slots{display:none}
 }
+.ghead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:4px}.ghead h2{margin:0}
+.gicard{border:1px dashed var(--mute);border-radius:8px;padding:12px;margin:6px 0 14px;display:flex;flex-direction:column;gap:10px;font-size:13px}
+.gith{display:flex;gap:4px;flex-wrap:wrap}.gith img{width:48px;height:36px;object-fit:cover;border-radius:3px}
 </style>
 </head>
 <body>
@@ -414,6 +417,7 @@ body>header,#ed>header,#cs>header,#tg>header{max-width:1800px;width:100%;margin:
   <section class="pg right"><div class="panel sty" id="tgpanel"></div></section>
  </main>
 </div>
+<input type="file" id="gifile" accept="image/*" multiple hidden>
 <div id="toast" role="status"></div>
 <script>
 const NS=(()=>{try{return new URLSearchParams(location.search).get('as')||''}catch(e){return''}})();
@@ -534,9 +538,9 @@ function drawMini(){const c=$('#mini');if(!c)return;const boom=S.mode=='boom',n=
 function render(anim){
  $('#tabs').innerHTML=tabsHTML(TABS,S.tab,'S');const p=$('#panel'),pc='panel'+(S.tab=='style'?' sty':'');p.className=pc;if(anim){void p.offsetWidth;p.className=pc+' an'}let h='';
  if(S.tab=='style')h=styleHTML(S,'S');
- if(S.tab=='gallery')h=`<h2 class="serif">Gallery</h2><p class="s">${gal.length?gal.length+' saved on this device. Tap one to edit it.':''}</p>${gal.length?`<div class="gal">${gal.map(g=>`<button data-g="${g.id}" class="${g.isNew?'new':''}" aria-label="Edit photo"><img src="${g.th}" alt="Saved photo">${g.type=='boom'?'<i>∞</i>':''}</button>`).join('')}</div>`:'<p class="empty">No photos yet. Press the red button to take your first set.</p>'}`;
+ if(S.tab=='gallery')h=`<div class="ghead"><h2 class="serif">Gallery</h2><button class="addb" data-c="gi:pick">+ Add photos</button></div><p class="s">${gal.length?gal.length+' saved on this device. Tap one to edit it.':''}</p>${typeof GI!='undefined'&&GI.pending.length?giCard():''}${gal.length?`<div class="gal">${gal.map(g=>`<button data-g="${g.id}" class="${g.isNew?'new':''}" aria-label="Edit photo"><img src="${g.th}" alt="Saved photo">${g.type=='boom'?'<i>∞</i>':''}</button>`).join('')}</div>`:'<p class="empty">No photos yet. Take your first set, or add photos from your device.</p>'}`;
  if(S.tab=='canvas')h=`<h2 class="serif">Canvas</h2><p class="s">Decorate your photos.</p><div class="wip"><p class="serif">make a mess, make it yours</p><p>Pick photos, add stickers and text, doodle, choose a backdrop, then export.</p><button data-c="open">Open canvas</button></div>`;
- if(S.tab=='together')h=`<h2 class="serif">Together</h2><p class="s">Photo booth for two or more.</p><div class="wip"><p class="serif">pull up a chair</p><p>Make a room and send the code. Take your photos at different times, or shoot live together, then keep the result in your gallery.</p><button data-c="tg:open-ui">Open Together</button></div>`;
+ if(S.tab=='together')h=`<h2 class="serif">Together</h2><p class="s">Photo booth for two or more.</p><div class="wip"><p class="serif">pull up a chair</p><p>Make a room and send the code. Everyone takes their photo whenever they like, one frame each, and the finished strip lands in your gallery.</p><button data-c="tg:open-ui">Open Together</button></div>`;
  if(S.tab=='more')h=`<h2 class="serif">More</h2><div class="row"><span>Mirror selfie</span>${onOff('S',S,'mirror')}</div><div class="row"><span>Sounds</span>${onOff('S',S,'sound')}</div><div class="row"><span>Gentle motion</span>${onOff('S',S,'calm')}</div><div class="row"><span>Shortcut</span><span>Space to shoot</span></div><div class="row"><span>Gallery</span><div class="seg"><button id="clr">Clear all</button></div></div>`;
  const o=p.querySelector('.sc'),sy=o&&!anim?o.scrollTop:0;p.innerHTML=h;{const n=p.querySelector('.sc');if(n)n.scrollTop=sy}gal.forEach(g=>delete g.isNew);const ct=$('#panel #ct');if(ct)ct.value=S.cap.text;drawMini();sync()}
 /* editor */
@@ -555,7 +559,7 @@ async function exportEd(){try{const c=await claude.use('downloads');if(!c)throw 
  else{const r=renderItem(E,eImgs),b=await new Promise(o=>r.toBlob(o,'image/jpeg',.92));await c.save({filename:'stills-'+E.id+'.jpg',data:b})}toast('Saved')}catch(e){toast('Couldn’t save here. Try again or press and hold the photo.')}}
 /* events */
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
- if(d.c){if(d.c=='tg:open-ui')tgOpen();else if(d.c.startsWith('tg:'))tgAct(d.c);else csAct(d.c)}
+ if(d.c){if(d.c=='tg:open-ui')tgOpen();else if(d.c.startsWith('tg:'))tgAct(d.c);else if(d.c.startsWith('gi:'))giAct(d.c);else csAct(d.c)}
  else if(d.t){if(d.sc=='E'){E.tab=d.t;renderEd(true)}else{S.tab=d.t;render(true);if(d.t=='canvas')csAct('open');if(d.t=='together')tgOpen()}}
  else if(d.sub){const o=d.sc=='E'?E:S,i=SUBS.indexOf(o.sub),n=d.sub=='prev'?i-1:d.sub=='next'?i+1:SUBS.indexOf(d.sub);if(n<0||n>2)return;o.sub=SUBS[n];d.sc=='E'?renderEd(true):render(true)}
  else if(d.k){const o=d.sc=='E'?E:S,v=d.v=='true'?true:d.v=='false'?false:/^\d+$/.test(d.v)?+d.v:d.v;setP(o,d.k,v);if(d.sc=='E'){renderEd(false);editChanged()}else render()}
@@ -882,7 +886,7 @@ cv.addEventListener('pointermove',e=>{if(CS.ptrs.has(e.pointerId))CS.ptrs.set(e.
  csDraw()});
 const up=e=>{CS.ptrs.delete(e.pointerId);if(!CS.ptrs.size)$('#tb').classList.remove('hold');if(CS.mode=='pinch'){if(CS.ptrs.size<2){CS.mode='';pushH()}return}if(CS.mode){CS.mode='';pushH();if(CS.sub=='layers')csRender()}};
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
-/* ---------- together: rooms (reserve + live) ----------
+/* ---------- together: reserved rooms (take your photo any time, one frame per person) ----------
    Room contents are encrypted in the browser with a key made from the room code, so whoever stores the data
    (this page's owner, a database) only sees ciphertext. Storage sits behind a tiny adapter (get/set/update/del/list/sub),
    so Claude's shared db today can be swapped for Firebase/Supabase later without touching the rest. */
@@ -916,7 +920,7 @@ async function mkFirebase(){const cfg=window.STILLS_FIREBASE;if(!cfg||!cfg.apiKe
 let STORE=null;const store=async()=>STORE||(STORE=(await mkClaude().catch(()=>null))||(await mkFirebase())||mkLocal());
 /* state */
 const gridFor=n=>n<=4?1:n<=8?2:n<=15?3:4;
-const TG={view:'join',rid:null,key:null,subs:[],sums:{},name:lsGet('name',''),code:'',err:'',look:false,ask:'',make:{kind:'reserve',n:2,rounds:1,title:'',fr:'polaroid',f:0,cap:{on:false,text:'',font:'serif',size:2,align:'center'},date:{on:false},names:true,auto:false},people:[],shots:[],draft:null,sure:false,busy:false,seq:0,ps:0};
+const TG={view:'join',rid:null,key:null,subs:[],sums:{},name:lsGet('name',''),code:'',err:'',look:false,ask:'',make:{kind:'reserve',n:2,title:'',fr:'polaroid',f:0,cap:{on:false,text:'',font:'serif',size:2,align:'center'},date:{on:false},names:true,auto:false},people:[],shots:[],draft:null,sure:false,busy:false,seq:0,ps:0};
 const rp=r=>'rooms/'+r,pp=pid=>'rooms/'+TG.rid+'/people/'+pid;
 const IMC=new Map(),loadImg=src=>{if(!src)return Promise.resolve(null);if(IMC.has(src))return IMC.get(src);const p=new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src});IMC.set(src,p);return p};
 const phc=(i,l)=>{const c=document.createElement('canvas');c.width=480;c.height=360;const x=c.getContext('2d'),g=x.createLinearGradient(0,0,480,360);g.addColorStop(0,'#cfcabf');g.addColorStop(1,'#aaa69b');x.fillStyle=g;x.fillRect(0,0,480,360);x.fillStyle='rgba(255,255,255,.6)';x.font='bold 150px Righteous,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(i+1,240,160);x.font='26px "Courier Prime",monospace';x.fillText(String(l||'').slice(0,18),240,290);return c};
@@ -924,36 +928,33 @@ const fmtAgo=t=>{const s=(Date.now()-t)/1000;return s<60?'just now':s<3600?Math.
 /* ---- room lifecycle ---- */
 function tgErr(m){TG.err=m;tgRender();return false}
 async function createRoom(){const m=TG.make,name=(TG.name||'').trim()||'Host';if(TG.busy)return;TG.busy=true;try{const code=genCode(),{rid,key}=await keysFor(code),S=await store(),
-  cfg={v:1,kind:m.kind,title:(m.title||'').trim()||(m.kind=='live'?'Live booth':'Photo room'),n:m.n,rounds:m.kind=='live'?m.rounds:1,fr:m.fr,f:m.f,cap:{...m.cap},date:{...m.date},names:m.names,auto:m.kind=='reserve'&&m.auto,hostPid:PID,created:Date.now()};
-  await S.set(rp(rid),{v:1,kind:m.kind,created:cfg.created,closed:false,phase:'lobby',round:0,rev:0,expect:[],startedAt:0,cfg:await enc(cfg,key)});
+  cfg={v:1,kind:'reserve',title:(m.title||'').trim()||'Photo room',n:m.n,rounds:1,fr:m.fr,f:m.f,cap:{...m.cap},date:{...m.date},names:m.names,auto:m.kind=='reserve'&&m.auto,hostPid:PID,created:Date.now()};
+  await S.set(rp(rid),{v:1,kind:'reserve',created:cfg.created,closed:false,phase:'lobby',round:0,rev:0,expect:[],startedAt:0,cfg:await enc(cfg,key)});
   await S.set(rp(rid)+'/people/'+PID,{joined:Date.now(),state:'joined',rev:0,seen:Date.now(),blob:await enc({name},key)});
-  REG.put({rid,code,role:'host',kind:m.kind,title:cfg.title,n:cfg.n,created:cfg.created,saved:false});lsSet('name',name);TG.rid=null;await openRoom(rid)}catch(e){toast('Could not create the room. Try again.');console.error(e)}finally{TG.busy=false}}
+  REG.put({rid,code,role:'host',kind:'reserve',title:cfg.title,n:cfg.n,created:cfg.created,saved:false});lsSet('name',name);TG.rid=null;await openRoom(rid)}catch(e){toast('Could not create the room. Try again.');console.error(e)}finally{TG.busy=false}}
 async function joinRoom(){const code=normCode(TG.code),name=(TG.name||'').trim()||'Guest';TG.err='';if(code.length!=10)return tgErr('Room codes have 10 letters and numbers.');if(TG.busy)return;TG.busy=true;
- try{const {rid,key}=await keysFor(code),S=await store(),room=await S.get(rp(rid));if(!room)return tgErr('No room found with that code.');const cfg=await dec(room.cfg,key);if(!cfg)return tgErr('That code does not open this room.');
+ try{const {rid,key}=await keysFor(code),S=await store(),room=await S.get(rp(rid));if(!room)return tgErr('No room found with that code.');const cfg=await dec(room.cfg,key);if(!cfg)return tgErr('That code does not open this room.');if(cfg.kind=='live')return tgErr('Live rooms are not available any more.');
   const people=await S.list(rp(rid)+'/people'),me=people.find(p=>p.id==PID);
   if(room.closed){if(me)REG.put(REG.find(rid)||{rid,code:fmtCode(code),role:cfg.hostPid==PID?'host':'guest',kind:cfg.kind,title:cfg.title,n:cfg.n,created:cfg.created,saved:true});return tgErr('This room is closed'+(me?'. Find it under Your rooms.':'.'))}
   if(me&&me.data.state=='confirmed'&&cfg.kind=='reserve'&&!room.closed){REG.put(REG.find(rid)||{rid,code:fmtCode(code),role:cfg.hostPid==PID?'host':'guest',kind:cfg.kind,title:cfg.title,n:cfg.n,created:cfg.created,saved:false});return tgErr('You already confirmed your photo in this room, so it is locked. Ask the host to request a retake to go back in.')}
-  if(!me){if(cfg.kind=='live'&&room.phase!='lobby')return tgErr('That session already started.');if(people.length>=cfg.n)return tgErr('This room is full.');
+  if(!me){if(people.length>=cfg.n)return tgErr('This room is full.');
    await S.set(rp(rid)+'/people/'+PID,{joined:Date.now(),state:'joined',rev:0,seen:Date.now(),blob:await enc({name},key)})}
   REG.put(REG.find(rid)||{rid,code:fmtCode(code),role:cfg.hostPid==PID?'host':'guest',kind:cfg.kind,title:cfg.title,n:cfg.n,created:cfg.created,saved:false});lsSet('name',name);TG.code='';await openRoom(rid)}catch(e){tgErr('Could not join. Check your connection and try again.');console.error(e)}finally{TG.busy=false}}
 function tgUnsub(){TG.subs.forEach(u=>{try{u()}catch(e){}});TG.subs=[];clearInterval(TG.tick);TG.tick=0}
 async function openRoom(rid){const r=REG.find(rid);if(!r)return;tgUnsub();const {key}=await keysFor(r.code),S=await store();Object.assign(TG,{rid,key,view:'room',room:null,cfg:null,people:[],shots:[],rawRoom:undefined,rawPeople:[],rawShots:[],gone:false,draft:null,sure:false,act:'',adv:'',closing:0,ask:''});
  TG.subs=[S.sub(rp(rid),d=>{TG.rawRoom=d;tgSync()}),S.sub(rp(rid)+'/people',a=>{TG.rawPeople=a;tgSync()}),S.sub(rp(rid)+'/shots',a=>{TG.rawShots=a;tgSync()})];
- TG.tick=setInterval(async()=>{if(!TG.cfg||TG.room.closed)return;const me=TG.people.find(p=>p.id==PID);if(me&&TG.cfg.kind=='live')S.update(pp(PID),{seen:Date.now()}).catch(()=>{});tgAfter()},4000);tgRender(true)}
+ tgRender(true)}
 async function tgSync(){const my=++TG.seq,R=TG.rawRoom,P=TG.rawPeople||[],H=TG.rawShots||[],key=TG.key;if(R===undefined)return;if(R===null){if(my==TG.seq){Object.assign(TG,{room:null,cfg:null,gone:true});tgRender()}return}
  const cfg=await dec(R.cfg,key);if(!cfg){if(my==TG.seq){Object.assign(TG,{room:R,cfg:null});tgRender()}return}
  const people=[];for(const p of P){const b=p.data.blob?await dec(p.data.blob,key):null;people.push({id:p.id,joined:p.data.joined||0,state:p.data.state,rev:p.data.rev||0,seen:p.data.seen||0,name:(b&&b.name)||'Guest',img:(b&&b.img)||null})}
  people.sort((a,b)=>a.joined-b.joined||(a.id<b.id?-1:1));const shots=[];for(const s of H){const d=s.data;if(d.rev!=R.rev)continue;const b=await dec(d.blob,key);if(b&&b.img)shots.push({pid:d.pid,round:d.round,img:b.img})}
  if(my!=TG.seq)return;Object.assign(TG,{room:R,cfg,people:people.slice(0,cfg.n),shots,gone:false});tgAfter();tgRender()}
-function tgCells(){const R=TG.room,C=TG.cfg;if(!C)return[];if(C.kind=='reserve')return TG.people.map(p=>({pid:p.id,name:p.name,img:p.img,state:p.state}));
- const ex=(R.expect&&R.expect.length)?R.expect:TG.people.map(p=>p.id),out=[];for(let r=0;r<C.rounds;r++)ex.forEach(pid=>{const s=TG.shots.find(q=>q.pid==pid&&q.round==r),p=TG.people.find(q=>q.id==pid);out.push({pid,name:p?p.name:'Guest',img:s?s.img:null})});return out}
-const tgTotal=()=>{const C=TG.cfg,R=TG.room;if(C.kind=='reserve')return C.n;const ex=R.expect&&R.expect.length?R.expect.length:C.n;return ex*C.rounds};
+function tgCells(){const C=TG.cfg;if(!C)return[];return TG.people.map(p=>({pid:p.id,name:p.name,img:p.img,state:p.state}))}
+const tgTotal=()=>TG.cfg.n;
 /* reactions to changes */
 function tgAfter(){const R=TG.room,C=TG.cfg;if(!R||!C)return;const rg=REG.find(TG.rid);if(rg&&(rg.title!=C.title||rg.n!=C.n))REG.patch(TG.rid,{title:C.title,n:C.n});
- if(R.closed){tgSave();return}const host=C.hostPid==PID;
- if(C.kind=='reserve'){if(host&&C.auto&&TG.people.length>=C.n&&TG.people.every(p=>p.state=='confirmed')&&!TG.closing){TG.closing=1;tgClose()}return}
- if(R.phase=='countdown'){const key=R.rev+'_'+R.round,ex=R.expect||[];if(ex.includes(PID)&&TG.act!=key){TG.act=key;tgLive(R.rev,R.round)}
-  if(host&&TG.adv!=key){const have=TG.shots.filter(s=>s.round==R.round).map(s=>s.pid);if(ex.every(p=>have.includes(p))||Date.now()-R.startedAt>25000){TG.adv=key;(async()=>{const S=await store();if(R.round+1<C.rounds){await sleep(1600);S.update(rp(TG.rid),{round:R.round+1,startedAt:Date.now()})}else S.update(rp(TG.rid),{phase:'review'})})()}}}}
+ if(R.closed){tgSave();return}
+ if(C.hostPid==PID&&C.auto&&TG.people.length>=C.n&&TG.people.every(p=>p.state=='confirmed')&&!TG.closing){TG.closing=1;tgClose()}}
 async function tgSave(){const rg=REG.find(TG.rid);if(!rg||rg.saved||TG.saving)return;const cells=tgCells().filter(c=>c.img);if(!cells.length)return;TG.saving=1;
  try{const C=TG.cfg,els=await Promise.all(cells.map(c=>loadImg(c.img))),meta={id:Date.now(),t:Date.now(),type:'photo',f:C.f,fr:C.fr,lay:'room',cols:gridFor(cells.length),cap:{...C.cap},date:{...C.date},names:C.names?cells.map(c=>c.name):null,fromRoom:TG.rid};
   meta.th=thumb(renderItem(meta,els));gal.unshift(meta);persist(cells.map(c=>c.img));REG.patch(TG.rid,{saved:true});toast('Saved to your gallery');if(typeof render=='function'&&S.tab=='gallery')render()}catch(e){console.error(e)}finally{TG.saving=0}}
@@ -966,9 +967,7 @@ async function tgCam(on){const v=$('#tgv');if(!on){if(TG.stream){TG.stream.getTr
 function tgSnap(){const v=$('#tgv'),c=document.createElement('canvas');c.width=480;c.height=360;const x=c.getContext('2d'),sw=v.videoWidth||480,sh=v.videoHeight||360,sc=Math.max(480/sw,360/sh);x.translate(480,0);x.scale(-1,1);x.drawImage(v,(480-sw*sc)/2,(360-sh*sc)/2,sw*sc,sh*sc);return c}
 const tgCd=k=>{$('#tgcd').innerHTML=k?`<span>${k}</span>`:''};
 function tgFlash(){const f=$('#tgflash');f.classList.remove('go');void f.offsetWidth;f.classList.add('go')}
-function tgMode(){const R=TG.room,C=TG.cfg;if(TG.view!='room'||!R||!C||R.closed)return{};const me=TG.people.find(p=>p.id==PID);if(!me)return{};
- if(C.kind=='reserve'){if(me.state=='confirmed')return{};if(TG.draft)return{draft:1,bar:TG.sure?'sure':'review'};return{cam:1,bar:'shoot'}}
- if(R.phase=='lobby')return{cam:1,bar:'wait'};if(R.phase=='countdown')return{cam:1,bar:'live'};return{}}
+function tgMode(){const R=TG.room,C=TG.cfg;if(TG.view!='room'||!R||!C||R.closed)return{};const me=TG.people.find(p=>p.id==PID);if(!me||me.state=='confirmed')return{};if(TG.draft)return{draft:1,bar:TG.sure?'sure':'review'};return{cam:1,bar:'shoot'}}
 let tgPv=0;
 async function tgStage(){const m=tgMode(),v=$('#tgv'),dr=$('#tgdr'),pv=$('#tgpv'),bar=$('#tgbar');await tgCam(!!m.cam&&!TG.camErr);v.hidden=!m.cam||!TG.stream;dr.hidden=!m.draft;if(m.draft){dr.src=TG.draft;}
  const C=TG.cfg||TG.make;v.style.filter=dr.style.filter=css(FILTERS[C.f||0]);pv.hidden=!!(m.cam&&TG.stream)||!!m.draft;
@@ -976,14 +975,11 @@ async function tgStage(){const m=tgMode(),v=$('#tgv'),dr=$('#tgdr'),pv=$('#tgpv'
  if(m.bar=='shoot')b=`<p class="tgh">Frame ${idx} of ${TG.cfg.n} is yours${me.state=='retake'?'. The host asked for a retake.':'.'}</p><button class="shutter" data-c="tg:shoot" aria-label="Take photo"></button>`;
  if(m.bar=='review')b=`<p class="tgh">Happy with this photo?</p><div class="seg"><button data-c="tg:redo">Retake</button><button class="pri" data-c="tg:use">Use this photo</button></div>`;
  if(m.bar=='sure')b=`<p class="tgh">Lock this photo in? You can’t change it unless the host asks for a retake.</p><div class="seg"><button data-c="tg:unsure">Not yet</button><button class="pri" data-c="tg:lock">Yes, confirm</button></div>`;
- if(m.bar=='wait')b=`<p class="tgh">${TG.cfg.hostPid==PID?'When everyone is here, press Start.':'Waiting for the host to start. Smile!'}</p>`;
- if(m.bar=='live')b=`<p class="tgh">Get ready, everyone shoots together.</p>`;
- bar.innerHTML=b;$('#tgbdg').textContent=TG.cfg?(TG.cfg.kind=='live'?'Live · '+(R.phase||''):'Reserve · '+TG.people.filter(p=>p.state=='confirmed').length+'/'+TG.cfg.n+' confirmed'):'';
- if(!pv.hidden){const my=++tgPv;let model,cells=[],total;if(TG.view=='room'&&TG.cfg&&TG.room){model={...TG.cfg,created:TG.cfg.created};cells=tgCells();total=tgTotal()}else{model={...TG.make,created:Date.now()};total=TG.make.kind=='live'?TG.make.n*TG.make.rounds:TG.make.n}
+   bar.innerHTML=b;$('#tgbdg').textContent=TG.cfg?'Reserved · '+TG.people.filter(p=>p.state=='confirmed').length+'/'+TG.cfg.n+' confirmed':'';
+ if(!pv.hidden){const my=++tgPv;let model,cells=[],total;if(TG.view=='room'&&TG.cfg&&TG.room){model={...TG.cfg,created:TG.cfg.created};cells=tgCells();total=tgTotal()}else{model={...TG.make,created:Date.now()};total=TG.make.n}
   const imgs=[],names=[];for(let i=0;i<total;i++){const c=cells[i];imgs.push(c&&c.img?await loadImg(c.img):phc(i,c?c.name:'waiting'));names.push(c?c.name:'')}if(my!=tgPv)return;
   const it={f:model.f,fr:model.fr,cap:model.cap,date:model.date,lay:'room',cols:gridFor(total),names:model.names?names:null,t:model.created},cv=renderItem(it,imgs.map(x=>x||phc(0,''))),t=pv;t.width=cv.width;t.height=cv.height;t.getContext('2d').drawImage(cv,0,0)}}
 async function tgShoot(){if(TG.busy)return;TG.busy=true;try{for(let k=3;k>0;k--){tgCd(k);beep(660,.06);await sleep(900)}tgCd('');beep(1200,.1);TG.draft=tgSnap().toDataURL('image/jpeg',.72);TG.sure=false;tgFlash();const S=await store();S.update(pp(PID),{state:'shot',seen:Date.now()}).catch(()=>{})}finally{TG.busy=false}tgRender()}
-async function tgLive(rev,round){const S=await store();for(let k=4;k>0;k--){tgCd(k);beep(660,.06);await sleep(1000)}tgCd('');beep(1200,.1);if(!TG.stream)return;const img=tgSnap().toDataURL('image/jpeg',.7);tgFlash();await S.set(rp(TG.rid)+'/shots/'+rev+'_'+round+'_'+PID,{rev,round,pid:PID,blob:await enc({img},TG.key)})}
 async function tgLock(){const S=await store(),me=TG.people.find(p=>p.id==PID);await S.update(pp(PID),{state:'confirmed',seen:Date.now(),blob:await enc({name:me?me.name:'Guest',img:TG.draft},TG.key)});TG.draft=null;TG.sure=false;toast('Photo locked in')}
 async function tgRedo(){TG.draft=null;TG.sure=false;const S=await store(),me=TG.people.find(p=>p.id==PID);S.update(pp(PID),{state:me&&me.rev>0?'retake':'joined'}).catch(()=>{});tgRender()}
 /* ---- panel ---- */
@@ -992,23 +988,21 @@ const pill=(pre,k,v,l,on)=>`<button data-c="${pre}:${k}:${v}" aria-pressed="${on
 const tog=(pre,k,on)=>`<div class="seg">${pill(pre,k,true,'On',!!on)}${pill(pre,k,false,'Off',!on)}</div>`;
 function lookHTML(m,pre){return `<h3>Frame</h3><div class="cats">${Object.entries(FRAMES).map(([k,F])=>pill(pre,'fr',k,F.n,m.fr==k)).join('')}</div><h3>Filter</h3><div class="cats">${FILTERS.map((f,i)=>pill(pre,'f',i,f.n,m.f==i)).join('')}</div><h3>Names under photos</h3>${tog(pre,'names',m.names)}<h3>Caption</h3>${tog(pre,'cap.on',m.cap.on)}${m.cap.on?`<input class="tin" id="tgcap" data-pre="${pre}" maxlength="40" placeholder="Write a caption">`:''}<h3>Date</h3>${tog(pre,'date.on',m.date.on)}`}
 function joinHTML(){return `<p class="hint">Got a code from a friend? Type it in to step into their room.</p><label class="fl">Your name<input class="tin" id="tgname" maxlength="20" placeholder="Name" autocomplete="off"></label><label class="fl">Room code<input class="tin" id="tgjoin" maxlength="11" placeholder="XXXXX-XXXXX" autocapitalize="characters" autocomplete="off" spellcheck="false"></label>${TG.err?`<p class="err" role="alert">${E_(TG.err)}</p>`:''}<button class="big" data-c="tg:join">Join room</button>${STORE&&STORE.name=='local'?'<p class="note">Local mode: rooms only connect tabs of this browser. Open the published page while signed in to share rooms with other people.</p>':''}`}
-function makeHTML(){const m=TG.make,live=m.kind=='live';return `<label class="fl">Your name<input class="tin" id="tgname" maxlength="20" placeholder="Name" autocomplete="off"></label><label class="fl">Room name <small>(optional)</small><input class="tin" id="tgtitle" maxlength="30" placeholder="${live?'Live booth':'Photo room'}" autocomplete="off"></label><h3>How it works</h3><div class="seg two"><button data-c="tg:mk:kind:reserve" aria-pressed="${!live}">Reserve<small>take turns, anytime</small></button><button data-c="tg:mk:kind:live" aria-pressed="${live}">Live<small>shoot together, now</small></button></div><h3>People</h3><div class="step"><button data-c="tg:n:-1" aria-label="Fewer people">−</button><b>${m.n}</b><button data-c="tg:n:1" aria-label="More people">+</button><span>${live?'2 to 8':'2 to 20'} · each person gets one frame</span></div>${live?`<h3>Rounds</h3><div class="seg">${[1,2,3].map(r=>pill('tg:mk','rounds',r,r+(r>1?' shots each':' shot each'),m.rounds==r)).join('')}</div>`:`<h3>Close automatically</h3>${tog('tg:mk','auto',m.auto)}<p class="hint">Off lets you review everyone’s photo and ask for retakes before closing.</p>`}${lookHTML(m,'tg:mk')}<button class="big" data-c="tg:create">Create room</button>`}
-function roomsHTML(){const all=REG.all(),host=all.filter(r=>r.role=='host'),guest=all.filter(r=>r.role!='host'),row=r=>{const s=TG.sums[r.rid]||{};return `<button class="rr" data-c="tg:open:${r.rid}"><span class="rt"><b>${E_(r.title||'Room')}</b><small>${r.kind=='live'?'Live':'Reserve'} · ${fmtAgo(r.created)}</small></span><em class="st st-${s.cls||'wait'}">${E_(s.text||'…')}</em></button>`};
+function makeHTML(){const m=TG.make;return `<p class="hint">Reserve a photo strip. Each person gets one frame and takes their photo whenever they like.</p><label class="fl">Your name<input class="tin" id="tgname" maxlength="20" placeholder="Name" autocomplete="off"></label><label class="fl">Room name <small>(optional)</small><input class="tin" id="tgtitle" maxlength="30" placeholder="Photo room" autocomplete="off"></label><h3>People</h3><div class="step"><button data-c="tg:n:-1" aria-label="Fewer people">−</button><b>${m.n}</b><button data-c="tg:n:1" aria-label="More people">+</button><span>2 to 20 · each person gets one frame</span></div><h3>Close automatically</h3>${tog('tg:mk','auto',m.auto)}<p class="hint">Off lets you review everyone’s photo and ask for retakes before closing.</p>${lookHTML(m,'tg:mk')}<button class="big" data-c="tg:create">Create room</button>`}
+function roomsHTML(){const all=REG.all(),host=all.filter(r=>r.role=='host'),guest=all.filter(r=>r.role!='host'),row=r=>{const s=TG.sums[r.rid]||{};return `<button class="rr" data-c="tg:open:${r.rid}"><span class="rt"><b>${E_(r.title||'Room')}</b><small>Reserved · ${fmtAgo(r.created)}</small></span><em class="st st-${s.cls||'wait'}">${E_(s.text||'…')}</em></button>`};
  return `${all.length?'':'<p class="empty">No rooms yet. Make one, or join a friend’s with their code.</p>'}${host.length?`<h3>Your rooms</h3><div class="rl">${host.map(row).join('')}</div>`:''}${guest.length?`<h3>Rooms you joined (others’ rooms)</h3><div class="rl">${guest.map(row).join('')}</div>`:''}`}
-function roomHTML(){const R=TG.room,C=TG.cfg,rg=REG.find(TG.rid);const back='<button class="lnk" data-c="tg:back">‹ Your rooms</button>';
+function roomHTML(){const R=TG.room,C=TG.cfg,rg=REG.find(TG.rid),back='<button class="lnk" data-c="tg:back">‹ Your rooms</button>';
  if(TG.gone)return `${back}<p class="empty">This room was deleted by its host.</p><button class="big" data-c="tg:forget">Remove from my list</button>`;if(!R)return `${back}<p class="empty">Opening room…</p>`;if(!C)return `${back}<p class="err">This code no longer opens the room.</p>`;
- const host=C.hostPid==PID,me=TG.people.find(p=>p.id==PID),live=C.kind=='live',conf=TG.people.filter(p=>p.state=='confirmed').length,full=TG.people.length>=C.n;let h=`${back}<div class="rhead"><b class="serif">${E_(C.title)}</b><span class="chip2">${live?'Live':'Reserve'}</span><span class="chip2 ${R.closed?'off':''}">${R.closed?'Closed':host?'Host':'Guest'}</span></div>`;
+ if(C.kind=='live')return `${back}<p class="empty">Live rooms are not available any more.</p><button class="big" data-c="tg:forget">Remove from my list</button>`;
+ const host=C.hostPid==PID,me=TG.people.find(p=>p.id==PID),conf=TG.people.filter(p=>p.state=='confirmed').length;let h=`${back}<div class="rhead"><b class="serif">${E_(C.title)}</b><span class="chip2">Reserved</span><span class="chip2 ${R.closed?'off':''}">${R.closed?'Closed':host?'Host':'Guest'}</span></div>`;
  if(host&&rg)h+=`<div class="codebox"><input id="tgcodev" readonly value="${E_(rg.code)}" aria-label="Room code"><button data-c="tg:copy">Copy</button></div><p class="hint">Send this code to your friends. Only people with the code can open the room.</p>`;
  let msg='';if(R.closed)msg=rg&&rg.saved?'Room closed. The photo is saved in your gallery.':'Room closed.';
- else if(!live){if(!me)msg='You are not in this room.';else if(me.state=='confirmed')msg=conf>=C.n?(host?'Everyone is in. Review the photos, then close the room.':'Everyone is in. Waiting for the host to close the room.'):'Your photo is locked in. Waiting for the others.';else if(me.state=='retake')msg='The host asked you to retake your photo. Use the camera.';else msg='Take your photo with the camera.'}
- else msg=R.phase=='lobby'?(host?'Waiting for everyone. Press Start when ready.':'Waiting for the host to start.'):R.phase=='countdown'?`Shooting round ${R.round+1} of ${C.rounds}…`:R.phase=='review'?(host?'Looks good? Save it for everyone or retake.':'The host is reviewing the photo.'):'';
- h+=`<p class="msg2">${E_(msg)}</p><h3>${live?'In the room':'Frames'}</h3><div class="pl">`;
- for(let i=0;i<C.n;i++){const p=TG.people[i];if(!p){h+=`<div class="pr empty2"><b>${i+1}</b><span>${live?'Open seat':'Waiting for someone'}</span></div>`;continue}const [t,cl]=tgSt(p),on=Date.now()-p.seen<30000,shot=live&&R.phase=='countdown'&&TG.shots.some(s=>s.pid==p.id&&s.round==R.round);
-  h+=`<div class="pr"><b>${i+1}</b><span>${E_(p.name)}${p.id==PID?' <small>(you)</small>':''}</span>${live?`<em class="st st-${shot?'ok':on?'shot':'wait'}">${shot?'Shot ✓':on?'Here':'Away'}</em>`:`<em class="st st-${cl}">${t}</em>`}${host&&!live&&!R.closed&&p.id!=PID&&p.state=='confirmed'?`<button class="mini" data-c="tg:retake:${p.id}">Ask retake</button>`:''}</div>`}
+ else if(!me)msg='You are not in this room.';else if(me.state=='confirmed')msg=conf>=C.n?(host?'Everyone is in. Review the photos, then close the room.':'Everyone is in. Waiting for the host to close the room.'):'Your photo is locked in. Waiting for the others.';else if(me.state=='retake')msg='The host asked you to retake your photo. Use the camera.';else msg='Take your photo with the camera.';
+ h+=`<p class="msg2">${E_(msg)}</p><h3>Frames</h3><div class="pl">`;
+ for(let i=0;i<C.n;i++){const p=TG.people[i];if(!p){h+=`<div class="pr empty2"><b>${i+1}</b><span>Waiting for someone</span></div>`;continue}const [t,cl]=tgSt(p);
+  h+=`<div class="pr"><b>${i+1}</b><span>${E_(p.name)}${p.id==PID?' <small>(you)</small>':''}</span><em class="st st-${cl}">${t}</em>${host&&!R.closed&&p.id!=PID&&p.state=='confirmed'?`<button class="mini" data-c="tg:retake:${p.id}">Ask retake</button>`:''}</div>`}
  h+='</div>';
- if(host&&!R.closed){h+=`<button class="lnk" data-c="tg:look">${TG.look?'▾':'▸'} Frame & look <small>(only you can change these)</small></button>${TG.look?lookHTML(C,'tg:cf'):''}`;
-  if(live){if(R.phase=='lobby')h+=`<button class="big" data-c="tg:start"${TG.people.length<2?' disabled':''}>Start the booth · ${TG.people.length} here</button>`;if(R.phase=='review')h+=`<div class="seg two"><button data-c="tg:retakeall">Retake all</button><button class="pri" data-c="tg:close">${TG.ask=='close'?'Tap again to save':'Save & close'}</button></div>`}
-  else h+=`<button class="big${conf>=C.n?' go':''}" data-c="tg:close"${conf<1?' disabled':''}>${TG.ask=='close'?'Tap again to close for everyone':'Close room & save for everyone'}</button>`}
+ if(host&&!R.closed)h+=`<button class="lnk" data-c="tg:look">${TG.look?'▾':'▸'} Frame & look <small>(only you can change these)</small></button>${TG.look?lookHTML(C,'tg:cf'):''}<button class="big${conf>=C.n?' go':''}" data-c="tg:close"${conf<1?' disabled':''}>${TG.ask=='close'?'Tap again to close for everyone':'Close room & save for everyone'}</button>`;
  if(host)h+=`<button class="lnk bad" data-c="tg:delete">${TG.ask=='delete'?'Tap again to delete for everyone':'Delete room'}</button>`;
  else if(!R.closed&&me&&me.state!='confirmed')h+=`<button class="lnk bad" data-c="tg:leave">${TG.ask=='leave'?'Tap again to leave':'Leave room'}</button>`;
  return h}
@@ -1020,7 +1014,7 @@ function tgRender(anim){const p=$('#tgpanel');if(!p)return;if(document.activeEle
  const set=(id,v)=>{const e=$('#'+id);if(e)e.value=v};set('tgname',TG.name);set('tgjoin',TG.code);set('tgtitle',TG.make.title);const cp=$('#tgcap');if(cp)cp.value=cp.dataset.pre=='tg:cf'?(TG.cfg?TG.cfg.cap.text:''):TG.make.cap.text;
  $('#tgmode').textContent=STORE?(STORE.name=='local'?'Local mode':'Connected'):'';tgStage()}
 async function tgSums(){const S=await store();for(const r of REG.all()){try{const {key}=await keysFor(r.code),room=await S.get(rp(r.rid));if(!room){TG.sums[r.rid]={text:'Deleted',cls:'wait'};continue}const cfg=await dec(room.cfg,key),ppl=await S.list(rp(r.rid)+'/people');if(!cfg)continue;
-  const conf=ppl.filter(p=>p.data.state=='confirmed').length,me=ppl.find(p=>p.id==PID);TG.sums[r.rid]=room.closed?{text:'Closed',cls:'wait'}:cfg.kind=='live'?{text:room.phase=='lobby'?'Lobby · '+ppl.length+'/'+cfg.n:room.phase=='countdown'?'Shooting':'Reviewing',cls:'shot'}:me&&me.data.state=='retake'?{text:'Retake asked',cls:'rt'}:me&&me.data.state=='confirmed'?{text:'Locked · '+conf+'/'+cfg.n,cls:'ok'}:{text:conf+'/'+cfg.n+' confirmed',cls:'shot'}}catch(e){}}
+  const conf=ppl.filter(p=>p.data.state=='confirmed').length,me=ppl.find(p=>p.id==PID);TG.sums[r.rid]=cfg.kind=='live'?{text:'Not available',cls:'wait'}:room.closed?{text:'Closed',cls:'wait'}:me&&me.data.state=='retake'?{text:'Retake asked',cls:'rt'}:me&&me.data.state=='confirmed'?{text:'Locked · '+conf+'/'+cfg.n,cls:'ok'}:{text:conf+'/'+cfg.n+' confirmed',cls:'shot'}}catch(e){}}
  if(TG.view=='rooms')tgRender()}
 /* ---- navigation + clicks ---- */
 function tgBack(){tgUnsub();TG.room=null;TG.cfg=null;TG.rid=null;TG.draft=null;TG.view='rooms';tgRender(true);tgSums()}
@@ -1032,8 +1026,8 @@ async function tgAct(a){const [c,u,v,w]=a.split(':'),S=await store(),R=TG.room,C
   case 'back':tgBack();break;
   case 'join':joinRoom();break;
   case 'create':createRoom();break;
-  case 'mk':{const k=v,val=parse(w);if(k=='kind'){TG.make.kind=val;TG.make.n=Math.min(TG.make.n,val=='live'?8:20)}else if(k.includes('.')){const[a1,b1]=k.split('.');TG.make[a1][b1]=val}else TG.make[k]=val;tgRender();break}
-  case 'n':{const m=TG.make,mx=m.kind=='live'?8:20;m.n=Math.max(2,Math.min(mx,m.n+parse(v)));tgRender();break}
+  case 'mk':{const k=v,val=parse(w);if(k.includes('.')){const[a1,b1]=k.split('.');TG.make[a1][b1]=val}else TG.make[k]=val;tgRender();break}
+  case 'n':{const m=TG.make,mx=20;m.n=Math.max(2,Math.min(mx,m.n+parse(v)));tgRender();break}
   case 'cf':if(TG.cfg&&TG.cfg.hostPid==PID){const k=v,val=parse(w);await tgSetCfg(c2=>{if(k.includes('.')){const[a1,b1]=k.split('.');c2[a1][b1]=val}else c2[k]=val})}break;
   case 'open':await openRoom(v);break;
   case 'look':TG.look=!TG.look;tgRender();break;
@@ -1048,12 +1042,28 @@ async function tgAct(a){const [c,u,v,w]=a.split(':'),S=await store(),R=TG.room,C
   case 'delete':if(ask('delete'))await tgDelete();break;
   case 'leave':if(ask('leave')){await S.del(pp(PID));REG.del(TG.rid);tgBack()}break;
   case 'forget':REG.del(TG.rid);tgBack();break;
-  case 'start':if(R&&C&&C.hostPid==PID&&TG.people.length>=2){TG.act='';TG.adv='';await S.update(rp(TG.rid),{phase:'countdown',round:0,expect:TG.people.map(p=>p.id),startedAt:Date.now()})}break;
-  case 'retakeall':TG.act='';TG.adv='';await S.update(rp(TG.rid),{phase:'lobby',round:0,rev:R.rev+1,expect:[]});break}}}
+  }}}
 document.addEventListener('input',e=>{const t=e.target;if(t.id=='tgname')TG.name=t.value;else if(t.id=='tgjoin'){TG.code=t.value.toUpperCase()}else if(t.id=='tgtitle')TG.make.title=t.value;else if(t.id=='tgcap'){if(t.dataset.pre=='tg:mk'){TG.make.cap.text=t.value;tgStage()}else{clearTimeout(TG.capT);TG.capT=setTimeout(()=>tgSetCfg(c=>{c.cap.text=t.value}),350)}}});
 document.addEventListener('focusout',e=>{if(TG.pend&&e.target.closest&&e.target.closest('#tgpanel'))setTimeout(()=>tgRender(),60)});
 document.addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.id=='tgjoin'){e.preventDefault();joinRoom()}});
 $('#tg-ok').onclick=tgDone;
+
+/* ---------- add photos from the device into the gallery ---------- */
+const GI={pending:[]};
+async function giLoad(file){let bmp=null;try{bmp=await createImageBitmap(file,{imageOrientation:'from-image'})}catch(e){}
+ if(!bmp)bmp=await new Promise((res,rej)=>{const i=new Image(),u=URL.createObjectURL(file);i.onload=()=>{URL.revokeObjectURL(u);res(i)};i.onerror=rej;i.src=u});
+ const sw=bmp.width||bmp.naturalWidth,sh=bmp.height||bmp.naturalHeight,c=document.createElement('canvas');c.width=640;c.height=480;const x=c.getContext('2d'),sc=Math.max(640/sw,480/sh);x.drawImage(bmp,(640-sw*sc)/2,(480-sh*sc)/2,sw*sc,sh*sc);if(bmp.close)bmp.close();
+ const t=document.createElement('canvas');t.width=96;t.height=72;t.getContext('2d').drawImage(c,0,0,96,72);c._t=t.toDataURL('image/jpeg',.6);return c}
+async function giPick(files){const list=[...files].filter(f=>/^image\//.test(f.type)||/\.(jpe?g|png|webp|gif|bmp|avif|heic|heif)$/i.test(f.name)).slice(0,12);if(!list.length)return toast('Pick some image files');
+ toast('Adding photos…');const out=[];for(const f of list){try{out.push(await giLoad(f))}catch(e){}}
+ if(!out.length)return toast('Those files could not be read as images. HEIC photos may need converting first.');
+ if(out.length==1)return giSave(out,false);GI.pending=out;S.tab='gallery';render(true)}
+function giSave(cvs,strip){const base={f:S.f,fr:S.fr,cap:{...S.cap},date:{...S.date}},groups=strip?[cvs]:cvs.map(c=>[c]);let n=0;
+ groups.forEach((g,i)=>{const meta={id:Date.now()+i,t:Date.now(),type:'photo',...base,lay:g.length>1?3:1,cols:g.length>1?gridFor(g.length):1,imported:1};meta.th=thumb(renderItem(meta,g));gal.unshift(meta);if(persist(g.map(c=>c.toDataURL('image/jpeg',.85))))n++});
+ GI.pending=[];S.tab='gallery';render(true);toast(n<groups.length?'Storage is full, some photos were not kept':(strip?'Strip':n+(n==1?' photo':' photos'))+' added to your gallery')}
+function giCard(){return `<div class="gicard"><b>${GI.pending.length} photos selected</b><div class="gith">${GI.pending.map(c=>`<img src="${c._t}" alt="">`).join('')}</div><div class="seg"><button class="pri" data-c="gi:strip">One strip</button><button data-c="gi:sep">Separate photos</button><button data-c="gi:cancel">Cancel</button></div></div>`}
+function giAct(a){const u=a.split(':')[1];if(u=='pick'){$('#gifile').click()}else if(u=='strip')giSave(GI.pending,true);else if(u=='sep')giSave(GI.pending,false);else if(u=='cancel'){GI.pending=[];render()}}
+$('#gifile').onchange=e=>{const f=e.target.files;if(f&&f.length)giPick(f);e.target.value=''};
 $('#xp').onclick=()=>{const on=document.body.classList.toggle('xp'),b=$('#xp');b.setAttribute('aria-pressed',on);b.textContent=on?'▾':'▴';b.title=b.ariaLabel=on?'Smaller panel':'Bigger panel'};
 </script>
 </body>
