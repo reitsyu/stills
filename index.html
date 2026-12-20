@@ -4,16 +4,20 @@
 <meta charset="utf-8">
 <title>stills — photobooth by Raden</title>
 <meta name="claude:search" content="stills is a photobooth web app by Raden. Open your camera, pick a filter and a frame, take single, duo, strip or grid photos or a boomerang, then edit filters, frames and captions later from the gallery. Styled like a scrapbook album with side tabs. Also known as a photo booth or photo strip maker.">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <script>
-/* ---- Shared rooms (Together): paste your Firebase web config here. Leave as null to stay in local mode. ----
-   Firebase console -> Project settings -> Your apps -> Web app -> "firebaseConfig". Example:
-   window.STILLS_FIREBASE = { apiKey:"AIzaSyAem3jPm9J9zdrAXa6hzzJkYKrW14Oe7OY", authDomain:"stills-2ddf5.firebaseapp.com", projectId:"stills-2ddf5", storageBucket:"stills-2ddf5.firebasestorage.app", messagingSenderId:"1070516666618", appId:"1:1070516666618:web:e2f3fd0f488f57234a8943" }; */
-window.STILLS_FIREBASE = null;
+/* Shared rooms (Together) use this Firebase project. Set to null to stay in local mode. */
+window.STILLS_FIREBASE = {
+  apiKey: "AIzaSyAem3jPm9J9zdrAXa6hzzJkYKrW14Oe7OY",
+  authDomain: "stills-2ddf5.firebaseapp.com",
+  projectId: "stills-2ddf5",
+  storageBucket: "stills-2ddf5.firebasestorage.app",
+  messagingSenderId: "1070516666618",
+  appId: "1:1070516666618:web:e2f3fd0f488f57234a8943"
+};
 </script>
 <script>
-/* Standalone build: outside Claude there is no claude object, so give the page plain browser downloads.
-   Together rooms then run in local mode until a backend adapter (Firebase, Supabase...) is plugged in. */
+/* Standalone build: outside Claude there is no claude object, so give the page plain browser downloads. */
 if(!window.claude){window.claude={use:async k=>k==='downloads'?{save:async({filename,data})=>{const b=data instanceof Blob?data:new Blob([data]),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=filename;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}}:null}}
 </script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%93%B7%3C/text%3E%3C/svg%3E">
@@ -333,6 +337,32 @@ body>header{justify-content:flex-start;gap:12px;align-items:baseline}
 .seg.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.seg.two button{border-radius:10px;padding:10px 8px;display:flex;flex-direction:column;gap:2px;font-size:14px}.seg.two small{font-size:10px;opacity:.75}
 .step{display:flex;align-items:center;gap:12px}.step button{width:36px;height:36px;border:1px solid var(--line);border-radius:50%;font-size:18px}.step b{font-size:20px;min-width:24px;text-align:center}.step span{font-size:11px;color:var(--mute)}
 @media (max-width:820px){#tg .left{padding:8px}#tg .right{flex:0 0 48%;padding:6px 10px 8px}.tgbar{padding-top:6px;min-height:0}}
+
+/* ---- polish: large screens, touch, Android ---- */
+html,body{overscroll-behavior:none;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.book{max-width:1800px}
+body>header,#ed>header,#cs>header,#tg>header{max-width:1800px;width:100%;margin:0 auto;padding-left:20px;padding-right:20px}
+#xp{display:none}
+@media (min-width:821px){.cats{flex-wrap:wrap;overflow:visible}}
+@media (min-width:1700px){.panel h2{font-size:40px}.chip{font-size:13px}.tab{font-size:14px}}
+@media (max-width:820px){
+ body>header,#ed>header,#cs>header,#tg>header{padding-left:14px;padding-right:14px}
+ #xp{display:grid}
+ .right,.left{transition:flex-basis .3s ease}
+ body.xp .right{flex-basis:74%}
+ .chips{grid-template-columns:repeat(4,1fr);gap:6px}
+ .chip{padding:3px;font-size:10px}
+ .chip img{margin-bottom:3px}
+ .tab{padding:10px 9px}
+ .seg button,.cats button{min-height:34px}
+ .sub button{min-height:38px}
+ #tb button{width:32px;height:32px}
+ .gal{grid-template-columns:repeat(3,1fr);gap:8px}
+ .bar{gap:10px}
+ .modes .seg button{min-height:0}
+ body.xp .vf .modes,body.xp .vf #slots{display:none}
+}
 </style>
 </head>
 <body>
@@ -354,6 +384,7 @@ body>header{justify-content:flex-start;gap:12px;align-items:baseline}
    <button class="ib" id="fl" title="Flash: lights up the screen while shooting" aria-label="Flash" aria-pressed="false">⚡</button>
    <button class="shutter" id="go" aria-label="Take photos"></button>
    <button class="ib" id="tm" title="Countdown" aria-label="Countdown">3s</button>
+   <button class="ib" id="xp" title="Bigger panel" aria-label="Bigger panel" aria-pressed="false">▴</button>
   </div>
  </section></div>
  <section class="pg right">
@@ -1023,6 +1054,7 @@ document.addEventListener('input',e=>{const t=e.target;if(t.id=='tgname')TG.name
 document.addEventListener('focusout',e=>{if(TG.pend&&e.target.closest&&e.target.closest('#tgpanel'))setTimeout(()=>tgRender(),60)});
 document.addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.id=='tgjoin'){e.preventDefault();joinRoom()}});
 $('#tg-ok').onclick=tgDone;
+$('#xp').onclick=()=>{const on=document.body.classList.toggle('xp'),b=$('#xp');b.setAttribute('aria-pressed',on);b.textContent=on?'▾':'▴';b.title=b.ariaLabel=on?'Smaller panel':'Bigger panel'};
 </script>
 </body>
 </html>
